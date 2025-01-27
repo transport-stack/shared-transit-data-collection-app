@@ -4,6 +4,7 @@ import java.util.ArrayList;
 
 public class StopRecord {
     private String stopName;
+    private String stopid;
     private String gates;
     private String entryOrExit;
     private String transportMode;
@@ -31,7 +32,7 @@ public class StopRecord {
     public StopRecord() {
     }
 
-    public StopRecord(String stopName, String lineColor, String gates, String entryOrExit, String transportMode,
+    public StopRecord(String stopId, String stopName, String lineColor, String gates, String entryOrExit, String transportMode,
                       String frequency, String avgWaitTime, String fares,
                       String sharedOptionAvailable, String route,
                       String summerStartWeekdays,
@@ -46,6 +47,7 @@ public class StopRecord {
                       String avgRidesEachDay,
                       ArrayList<LocationData> locations,
                       ArrayList<LocationData> stopsLocation) {
+        this.stopid= stopId;
         this.stopName = stopName;
         this.lineColor = lineColor;
         this.gates = gates;
@@ -71,6 +73,13 @@ public class StopRecord {
         this.stopsLocation = stopsLocation;
     }
 
+    public String getStopid() {
+        return stopid;
+    }
+
+    public void setStopid(String stopid) {
+        this.stopid = stopid;
+    }
 
     public ArrayList<LocationData> getStopsLocation() {
         return stopsLocation;

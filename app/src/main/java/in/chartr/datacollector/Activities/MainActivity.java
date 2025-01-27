@@ -71,8 +71,8 @@ public class MainActivity extends AppCompatActivity {
 
     // We always fetch location every 5s, but only store if isStoringLocation is true.
     private boolean isStoringLocation = false;
-    private Handler handler;
-    private Runnable fetchLocationRunnable;
+    private List<MetroStation> stationList = new ArrayList<>();
+    private MetroStation selectedStation;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -181,7 +181,7 @@ public class MainActivity extends AppCompatActivity {
         metroViewModel.getAllMetroStations().observe(this, metroStationResponse -> {
             if (metroStationResponse != null) {
                 if (metroStationResponse.getMessage().equalsIgnoreCase("success")) {
-                    List<MetroStation> stationList = metroStationResponse.getData();
+                    stationList = metroStationResponse.getData();
                     if (stationList != null && !stationList.isEmpty()) {
                         List<String> stationNames = new ArrayList<>();
                         for (MetroStation station : stationList) {
@@ -193,7 +193,7 @@ public class MainActivity extends AppCompatActivity {
                                 stationNames
                         );
                         spinnerStopName.setAdapter(adapter);
-                        spinnerStopName.setThreshold(1);
+                        setUpAutoComplete();
                     } else {
                         Toast.makeText(MainActivity.this, "No stations found", Toast.LENGTH_SHORT).show();
                     }
@@ -207,6 +207,37 @@ public class MainActivity extends AppCompatActivity {
             }
         });
     }
+
+    private void setUpAutoComplete() {
+        // Ensure the threshold is set to start showing suggestions
+        spinnerStopName.setThreshold(1);
+
+        // Set an adapter with MetroStation objects
+        ArrayAdapter<MetroStation> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_dropdown_item_1line,
+                stationList
+        );
+        spinnerStopName.setAdapter(adapter);
+
+        // Clear the text and selection on click
+        spinnerStopName.setOnClickListener(v -> {
+            selectedStation = null;
+            spinnerStopName.setText("");
+        });
+
+        // Handle item selection
+        spinnerStopName.setOnItemClickListener((parent, view, position, id) -> {
+            // Safely cast the selected item to MetroStation
+            Object item = parent.getItemAtPosition(position);
+            if (item instanceof MetroStation) {
+                selectedStation = (MetroStation) item;
+            } else {
+                selectedStation = null;
+            }
+        });
+    }
+
 
     private void setupListeners() {
         buttonAddLocation.setOnClickListener(v -> showLocationNameDialog());
@@ -429,7 +460,21 @@ public class MainActivity extends AppCompatActivity {
     private void submitForm() {
         Toast.makeText(this, "Submitting", Toast.LENGTH_SHORT).show();
 
-        String stopName = spinnerStopName.getText().toString().trim();
+        String stopName, stopId;
+        try {
+            if (selectedStation != null && selectedStation.getName() != null && !selectedStation.getName().isEmpty()) {
+                stopName = selectedStation.getName();
+                stopId = String.valueOf(selectedStation.getStation_id());
+            }
+            else {
+                stopName = spinnerStopName.getText().toString().trim();
+                stopId = "";
+            }
+        }catch (Exception e){
+            stopName = spinnerStopName.getText().toString().trim();
+            stopId = "";
+        }
+
         String gates = editGates.getText().toString().trim();
         String lineColor = spinnerLineColor.getSelectedItem().toString();
         String entryOrExitVal = editEntryExit.getSelectedItem().toString().trim();
@@ -457,7 +502,7 @@ public class MainActivity extends AppCompatActivity {
         String capacity = editPerRideCapacity.getText().toString().trim();
         String avgRides = editAvgRidesEachMode.getText().toString().trim();
 
-        StopRecord record = new StopRecord(
+        StopRecord record = new StopRecord(stopId,
                 stopName, lineColor, gates, entryOrExitVal, transportModeVal,
                 frequency, avgWaitTime, faresVal, sharedOptionAvailable,
                 route, summerStartWkd, summerEndWkd, summerStartWke,

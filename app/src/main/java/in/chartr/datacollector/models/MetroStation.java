@@ -24,6 +24,11 @@ public class MetroStation implements Serializable {
     @SerializedName("gtfs_stop_id")
     private String gtfs_stop_id;
 
+    @Override
+    public String toString() {
+        return name;
+    }
+
     public String getGtfs_stop_id() {
         return gtfs_stop_id;
     }
