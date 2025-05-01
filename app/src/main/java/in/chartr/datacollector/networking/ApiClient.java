@@ -14,7 +14,8 @@ class ApiClient {
             .readTimeout(60, TimeUnit.SECONDS)
             .connectTimeout(60, TimeUnit.SECONDS)
             .addInterceptor(chain -> {
-                String key = "0Af8JwS4l95nf4";
+                String key = "";
+//                String key = getMetroKey();
                 if (BASE_URL_METRO.contains("dev")) {
                     key = "test";
                 }

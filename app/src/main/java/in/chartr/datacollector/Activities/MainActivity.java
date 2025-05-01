@@ -2,6 +2,7 @@ package in.chartr.datacollector.Activities;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.app.TimePickerDialog;
 import android.content.pm.PackageManager;
 import android.location.Location;
@@ -9,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.TextPaint;
 import android.util.Log;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
@@ -73,6 +75,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isStoringLocation = false;
     private List<MetroStation> stationList = new ArrayList<>();
     private MetroStation selectedStation;
+    private ProgressDialog progressDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -458,7 +461,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void submitForm() {
-        Toast.makeText(this, "Submitting", Toast.LENGTH_SHORT).show();
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Submitting...");
+        progressDialog.show();
 
         String stopName, stopId;
         try {
@@ -516,6 +521,7 @@ public class MainActivity extends AppCompatActivity {
         if (key != null) {
             databaseReference.child(key).setValue(record)
                     .addOnCompleteListener(task -> {
+                        dismissDialog();
                         if (task.isSuccessful()) {
                             Toast.makeText(MainActivity.this,
                                     "Data submitted successfully",
@@ -527,10 +533,20 @@ public class MainActivity extends AppCompatActivity {
                                     Toast.LENGTH_SHORT).show();
                         }
                     })
-                    .addOnFailureListener(e -> Log.d("TAGS", e.toString()));
+                    .addOnFailureListener(e -> {
+                        dismissDialog();
+                        Toast.makeText(MainActivity.this, "Unable to Submit, please try again", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, e.toString(), Toast.LENGTH_LONG).show();
+                    });
         } else {
+            dismissDialog();
             Toast.makeText(this, "Key is null", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void dismissDialog(){
+        if (progressDialog != null)
+            progressDialog.dismiss();
     }
 
     /**
