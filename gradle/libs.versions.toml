@@ -13,7 +13,7 @@ firebaseDatabase = "21.0.0"
 firebaseCrashlytics = "19.4.0"
 googleFirebaseCrashlytics = "3.0.2"
 playServicesLocation = "17.0.0"
-retrofit = "2.9.0"
+retrofit = "3.0.0"
 
 [libraries]
 converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
