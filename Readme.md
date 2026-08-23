@@ -1,113 +1,177 @@
-# Data Collection App – README
+# Shared Transit Data Collection App
 
-## Overview
+Android app for transportation agencies and field surveyors to **collect stop locations**, **log trip data**, and **capture GPS coordinates** in real time. Data can feed systems such as **GTFS** (General Transit Feed Specification).
 
-**Data Collection App** is a mobile application built for transportation agencies and field surveyors to **collect stop locations**, **log trip data**, and **capture GPS coordinates** in real-time. It simplifies the process of building and refining transit routes, validating stop locations, and feeding accurate data into systems like **GTFS (General Transit Feed Specification)**.
+## Features
 
----
+- Real-time GPS tracking (latitude, longitude, timestamps via Fused Location Provider)
+- Stop collection while on a route/trip
+- Route and trip notes (mode, fares, frequencies, remarks)
+- Cloud sync to **Firebase Realtime Database**
+- Metro station list from the Delhi Transport metro API (for stop selection)
 
-## Key Features
+## Tech stack
 
--  **Real-time GPS Tracking:** Automatically logs latitude, longitude, and timestamps.
--  **Stop Collection:** Add bus stop locations on-the-go.
--  **Route & Trip Notes:** Capture route names, operator info, stop details, and timings.
--  **Data Upload:** Seamless data sync to **Firebase Realtime Database**.
+| Layer | Choice |
+|-------|--------|
+| Language | Java |
+| Min SDK | **24** (Android 7.0) |
+| Compile / target SDK | **34** |
+| JDK (Gradle / AGP runtime) | **17** (required by AGP 8.7.1 + Gradle 8.9) |
+| Java language level | **11** (`compileOptions` / source & target compatibility in `app/build.gradle`) |
+| Build | Gradle **8.9** (`gradle/wrapper/gradle-wrapper.properties`) |
+| UI | AndroidX AppCompat, Material, ConstraintLayout |
+| Location | Google Play services location |
+| Networking | Retrofit + Gson |
+| Backend | Firebase Realtime Database + Crashlytics |
 
----
+## Prerequisites
 
-##  Tech Stack
+- [Android Studio](https://developer.android.com/studio) **Ladybug 2024.2.1 or newer** (AGP 8.7.x; Hedgehog only goes through AGP 8.2)
+- Android SDK Platform **34** and build-tools installed via SDK Manager
+- **JDK 17** to *run* Gradle / AGP 8.7.1 (Android Studio's bundled JBR is fine). App `compileOptions` remain **Java 11**.
+- A device or emulator with **Google Play** (location + Firebase)
+- Network access for metro station fetch and Firebase sync
 
-- **Platform:** Android (Java/Kotlin)
-- **Location Services:** FusedLocationProvider (Google Play Services)
-- **Storage:**
-  - **Local:** SQLite / SharedPreferences
-  - **Cloud:** Firebase Realtime Database (for real-time data syncing)
+## Clone and open
 
----
-
-##  Getting Started
-
-###  Prerequisites
-
-- Android phone with **GPS enabled**
-- Android **7.0 (API 24)** or above
-- Internet connection (for syncing data)
-
-### 📦 Installation
-
-1. Clone the repository:
 ```bash
-   git clone https://github.com/your-org/data-collection-app.git
+git clone https://github.com/transport-stack/shared-transit-data-collection-app.git
+cd shared-transit-data-collection-app
+```
 
-2. Open the project in Android Studio
+Open the directory in Android Studio (**File -> Open**) and let Gradle sync.
 
-3. Build and install the APK on your device
+## Firebase / Google services config
 
-How to Use
-1. Select Metro Station
-Choose the station for which you're collecting data.
+The app expects a Firebase Android app for package `in.chartr.datacollector`.
 
-2. Start Trip
-The app begins recording GPS coordinates and timestamps at regular intervals.
+1. Create (or reuse) a Firebase project and add an Android app with that package name.
+2. Download `google-services.json` and place it at:
 
-3. Add Stop
-Tap "Add Stop" when at a stop.
+   ```text
+   app/google-services.json
+   ```
 
-Enter stop name, timings, transport mode, and other relevant details.
+3. Enable **Realtime Database** (and Crashlytics if you use crash reporting).
 
-GPS coordinates are auto-captured.
+**Do not commit `app/google-services.json`.** It is gitignored. Keep a redacted template only -- never commit live API keys in new files. Example skeleton:
 
-4️4. End & Sync
-When the trip ends, tap "End Trip" to sync the data to Firebase in real time.
+```json
+{
+  "project_info": {
+    "project_number": "YOUR_PROJECT_NUMBER",
+    "project_id": "YOUR_PROJECT_ID",
+    "storage_bucket": "YOUR_PROJECT_ID.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
+        "android_client_info": {
+          "package_name": "in.chartr.datacollector"
+        }
+      },
+      "api_key": [
+        { "current_key": "YOUR_ANDROID_API_KEY" }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
+```
 
-5. Sample Data Format
-Here’s what the uploaded data structure looks like in Firebase:
+Debug builds use the default Android debug keystore -- no extra files required. This repository does **not** define a release `signingConfig` in `app/build.gradle`; configure release signing locally (or in CI secrets) before shipping a release APK.
 
-   {
-  "avgRidesEachMode": "10",
-  "avgWaitTime": "10",
-  "entryOrExit": "Entry and Exit",
-  "fares": "",
-  "frequency": "5",
-  "gates": "2",
-  "lineColor": "Violet",
+## Build with Gradle
+
+From the repo root (Git Bash, macOS/Linux, or Windows with the wrapper):
+
+```bash
+# Debug APK
+./gradlew assembleDebug
+
+# Install on a connected device/emulator
+./gradlew installDebug
+
+# Unit tests
+./gradlew test
+
+# Instrumented tests (device required)
+./gradlew connectedAndroidTest
+```
+
+On Windows PowerShell you can use `.\gradlew.bat` instead of `./gradlew`.
+
+Debug APK output:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+## App flow
+
+1. **Load metro stations** -- `MetroViewModel` calls  
+   `GET https://dev-dmrc-ticketing-api.delhitransport.in/api/v1/dmrc/metro-stations/`  
+   via Retrofit (`MetroAPI` / `ApiClient`). Dev requests send header `x-api-key: test`.
+2. **Select a station / stop context** -- user picks the metro station they are surveying. There is no separate stop-ID text field; `stopid` is taken from `selectedStation.getStation_id()` (or `""` if none is selected).
+3. **Start trip** -- GPS samples are recorded on an interval (lat/lon/timestamp, plus accuracy/dateTime).
+4. **Add stop** -- user enters stop metadata; coordinates are captured automatically into `stopsLocation`.
+5. **End and sync** -- one write of the full `StopRecord` (including `locations` and `stopsLocation`) via `setValue(record)` to **Firebase Realtime Database** path `StopRecords/{pushKey}`.
+
+### Sample uploaded payload shape
+
+```json
+{
+  "stopName": "Govind Puri",
+  "route": "Violet Line feeder",
+  "transportMode": "e-Rickshaw",
+  "stopid": "123",
   "locations": [
     {
-      "fare": "0",
-      "latitude": 18.618486738672583,
-      "longitude": 73.81032317876816,
       "name": "AutoLocation",
-      "timestamp": 1737796119779
+      "latitude": 28.5444,
+      "longitude": 77.2642,
+      "timestamp": 1737796119779,
+      "accuracy": 8.5,
+      "dateTime": "2025-01-25T10:28:39.779Z",
+      "fare": null
     }
   ],
-  "perRideCapacity": "5",
-  "remark": "In early morning and late night avg 2-3 e-rickshaw available",
-  "route": "Sangam Vihar",
-  "sharedOptionAvailable": "Only Sharing",
-  "stopName": "Govind Puri",
   "stopsLocation": [
     {
-      "fare": "10",
-      "latitude": 18.618486738672583,
-      "longitude": 73.81032317876816,
-      "name": "Govind puri",
-      "timestamp": 1737794919034
-    },
-    {
-      "fare": "20",
-      "latitude": 18.618486738672583,
-      "longitude": 73.81032317876816,
-      "name": "Tara Apartment",
-      "timestamp": 1737794970617
+      "name": "Govind Puri",
+      "latitude": 28.5444,
+      "longitude": 77.2642,
+      "timestamp": 1737794919034,
+      "accuracy": 5.0,
+      "dateTime": "2025-01-25T10:08:39.034Z",
+      "fare": "10"
     }
-  ],
-  "summerEndWeekdays": "00:00",
-  "summerEndWeekends": "00:00",
-  "summerStartWeekdays": "06:00",
-  "summerStartWeekends": "06:00",
-  "transportMode": "e-Rickshaw",
-  "winterEndWeekdays": "00:00",
-  "winterEndWeekends": "00:00",
-  "winterStartWeekdays": "06:00",
-  "winterStartWeekends": "06:00"
+  ]
 }
+```
+
+Coordinates above are illustrative Delhi-area values for the Govind Puri label (not live survey data).  
+`AutoLocation` rows use `fare: null`; manual stop rows may carry a fare string.  
+(Additional fields such as frequencies, gate counts, and seasonal hours are collected in the UI when relevant.)
+
+## Project layout
+
+```text
+app/src/main/java/in/chartr/datacollector/
+  Activities/MainActivity.java   # UI entry
+  models/                    # LocationData, StopRecord, MetroStation, ...
+  networking/                # ApiClient, MetroAPI, MetroRepository
+  viewmodels/                # MetroViewModel
+app/src/main/res/            # layouts, values
+app/google-services.json     # local Firebase config (not for production secrets)
+```
+
+## License
+
+See [LICENSE](LICENSE).
+
+## Contributing
+
+Issues and pull requests are welcome. Prefer small, focused changes and describe how you built/tested (`./gradlew assembleDebug`).
