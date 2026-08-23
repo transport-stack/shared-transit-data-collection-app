@@ -40,7 +40,7 @@ git clone https://github.com/transport-stack/shared-transit-data-collection-app.
 cd shared-transit-data-collection-app
 ```
 
-Open the directory in Android Studio (**File → Open**) and let Gradle sync.
+Open the directory in Android Studio (**File â†’ Open**) and let Gradle sync.
 
 ## Firebase / Google services config
 
@@ -55,7 +55,7 @@ The app expects a Firebase Android app for package `in.chartr.datacollector`.
 
 3. Enable **Realtime Database** (and Crashlytics if you use crash reporting).
 
-**Do not commit `app/google-services.json`.** It is gitignored. Keep a redacted template only — never commit live API keys in new files. Example skeleton:
+**Do not commit `app/google-services.json`.** It is gitignored. Keep a redacted template only â€” never commit live API keys in new files. Example skeleton:
 
 ```json
 {
@@ -81,7 +81,7 @@ The app expects a Firebase Android app for package `in.chartr.datacollector`.
 }
 ```
 
-Debug builds use the default Android debug keystore — no extra files required. This repository does **not** define a release `signingConfig` in `app/build.gradle`; configure release signing locally (or in CI secrets) before shipping a release APK.
+Debug builds use the default Android debug keystore â€” no extra files required. This repository does **not** define a release `signingConfig` in `app/build.gradle`; configure release signing locally (or in CI secrets) before shipping a release APK.
 
 ## Build with Gradle
 
@@ -111,13 +111,13 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## App flow
 
-1. **Load metro stations** — `MetroViewModel` calls  
+1. **Load metro stations** â€” `MetroViewModel` calls  
    `GET https://dev-dmrc-ticketing-api.delhitransport.in/api/v1/dmrc/metro-stations/`  
    via Retrofit (`MetroAPI` / `ApiClient`). Dev requests send header `x-api-key: test`.
-2. **Select a station / stop context** — user picks the metro station they are surveying. There is no separate stop-ID text field; `stopid` is taken from `selectedStation.getStation_id()` (or `""` if none is selected).
-3. **Start trip** — GPS samples are recorded on an interval (lat/lon/timestamp, plus accuracy/dateTime).
-4. **Add stop** — user enters stop metadata; coordinates are captured automatically into `stopsLocation`.
-5. **End and sync** — one write of the full `StopRecord` (including `locations` and `stopsLocation`) via `setValue(record)` to **Firebase Realtime Database** path `StopRecords/{pushKey}`.
+2. **Select a station / stop context** â€” user picks the metro station they are surveying. There is no separate stop-ID text field; `stopid` is taken from `selectedStation.getStation_id()` (or `""` if none is selected).
+3. **Start trip** â€” GPS samples are recorded on an interval (lat/lon/timestamp, plus accuracy/dateTime).
+4. **Add stop** â€” user enters stop metadata; coordinates are captured automatically into `stopsLocation`.
+5. **End and sync** â€” one write of the full `StopRecord` (including `locations` and `stopsLocation`) via `setValue(record)` to **Firebase Realtime Database** path `StopRecords/{pushKey}`.
 
 ### Sample uploaded payload shape
 
@@ -160,8 +160,8 @@ Coordinates above are illustrative Delhi-area values for the Govind Puri label (
 
 ```text
 app/src/main/java/in/chartr/datacollector/
-  MainActivity.java          # UI entry
-  models/                    # LocationData, StopRecord, MetroStation, …
+  Activities/MainActivity.java   # UI entry
+  models/                    # LocationData, StopRecord, MetroStation, â€¦
   networking/                # ApiClient, MetroAPI, MetroRepository
   viewmodels/                # MetroViewModel
 app/src/main/res/            # layouts, values
