@@ -1,113 +1,169 @@
-# Data Collection App – README
+# Shared Transit Data Collection App
 
-## Overview
+Android app for transportation agencies and field surveyors to **collect stop locations**, **log trip data**, and **capture GPS coordinates** in real time. Data can feed systems such as **GTFS** (General Transit Feed Specification).
 
-**Data Collection App** is a mobile application built for transportation agencies and field surveyors to **collect stop locations**, **log trip data**, and **capture GPS coordinates** in real-time. It simplifies the process of building and refining transit routes, validating stop locations, and feeding accurate data into systems like **GTFS (General Transit Feed Specification)**.
+## Features
 
----
+- Real-time GPS tracking (latitude, longitude, timestamps via Fused Location Provider)
+- Stop collection while on a route/trip
+- Route and trip notes (mode, fares, frequencies, remarks)
+- Cloud sync to **Firebase Realtime Database**
+- Metro station list from the Delhi Transport metro API (for stop selection)
 
-## Key Features
+## Tech stack
 
--  **Real-time GPS Tracking:** Automatically logs latitude, longitude, and timestamps.
--  **Stop Collection:** Add bus stop locations on-the-go.
--  **Route & Trip Notes:** Capture route names, operator info, stop details, and timings.
--  **Data Upload:** Seamless data sync to **Firebase Realtime Database**.
+| Layer | Choice |
+|-------|--------|
+| Language | Java |
+| Min SDK | **24** (Android 7.0) |
+| Compile / target SDK | **34** |
+| JDK | **11** (see `compileOptions` in `app/build.gradle`) |
+| Build | Gradle **8.9** (`gradle/wrapper/gradle-wrapper.properties`) |
+| UI | AndroidX AppCompat, Material, ConstraintLayout |
+| Location | Google Play services location |
+| Networking | Retrofit + Gson |
+| Backend | Firebase Realtime Database + Crashlytics |
 
----
+## Prerequisites
 
-##  Tech Stack
+- [Android Studio](https://developer.android.com/studio) (Hedgehog or newer recommended)
+- Android SDK Platform **34** and build-tools installed via SDK Manager
+- JDK **11** (Android Studio bundled JDK is fine)
+- A device or emulator with **Google Play** (location + Firebase)
+- Network access for metro station fetch and Firebase sync
 
-- **Platform:** Android (Java/Kotlin)
-- **Location Services:** FusedLocationProvider (Google Play Services)
-- **Storage:**
-  - **Local:** SQLite / SharedPreferences
-  - **Cloud:** Firebase Realtime Database (for real-time data syncing)
+## Clone and open
 
----
-
-##  Getting Started
-
-###  Prerequisites
-
-- Android phone with **GPS enabled**
-- Android **7.0 (API 24)** or above
-- Internet connection (for syncing data)
-
-### 📦 Installation
-
-1. Clone the repository:
 ```bash
-   git clone https://github.com/your-org/data-collection-app.git
+git clone https://github.com/transport-stack/shared-transit-data-collection-app.git
+cd shared-transit-data-collection-app
+```
 
-2. Open the project in Android Studio
+Open the directory in Android Studio (**File → Open**) and let Gradle sync.
 
-3. Build and install the APK on your device
+## Firebase / Google services config
 
-How to Use
-1. Select Metro Station
-Choose the station for which you're collecting data.
+The app expects a Firebase Android app for package `in.chartr.datacollector`.
 
-2. Start Trip
-The app begins recording GPS coordinates and timestamps at regular intervals.
+1. Create (or reuse) a Firebase project and add an Android app with that package name.
+2. Download `google-services.json` and place it at:
 
-3. Add Stop
-Tap "Add Stop" when at a stop.
+   ```text
+   app/google-services.json
+   ```
 
-Enter stop name, timings, transport mode, and other relevant details.
+3. Enable **Realtime Database** (and Crashlytics if you use crash reporting).
 
-GPS coordinates are auto-captured.
+**Do not commit production secrets.** If you need a checked-in shape for local builds, keep a redacted template only — never commit live API keys in new files. Example skeleton:
 
-4️4. End & Sync
-When the trip ends, tap "End Trip" to sync the data to Firebase in real time.
+```json
+{
+  "project_info": {
+    "project_number": "YOUR_PROJECT_NUMBER",
+    "project_id": "YOUR_PROJECT_ID",
+    "storage_bucket": "YOUR_PROJECT_ID.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
+        "android_client_info": {
+          "package_name": "in.chartr.datacollector"
+        }
+      },
+      "api_key": [
+        { "current_key": "YOUR_ANDROID_API_KEY" }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
+```
 
-5. Sample Data Format
-Here’s what the uploaded data structure looks like in Firebase:
+Signing for release builds uses the usual Android keystore flow (`signingConfigs` in Gradle). Debug builds use the default Android debug keystore — no extra files required.
 
-   {
-  "avgRidesEachMode": "10",
-  "avgWaitTime": "10",
-  "entryOrExit": "Entry and Exit",
-  "fares": "",
-  "frequency": "5",
-  "gates": "2",
-  "lineColor": "Violet",
+## Build with Gradle
+
+From the repo root (Git Bash, macOS/Linux, or Windows with the wrapper):
+
+```bash
+# Debug APK
+./gradlew assembleDebug
+
+# Install on a connected device/emulator
+./gradlew installDebug
+
+# Unit tests
+./gradlew test
+
+# Instrumented tests (device required)
+./gradlew connectedAndroidTest
+```
+
+On Windows PowerShell you can use `.\gradlew.bat` instead of `./gradlew`.
+
+Debug APK output:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+## App flow
+
+1. **Load metro stations** — `MetroViewModel` calls  
+   `GET https://dev-dmrc-ticketing-api.delhitransport.in/api/v1/dmrc/metro-stations/`  
+   via Retrofit (`MetroAPI` / `ApiClient`). Dev requests send header `x-api-key: test`.
+2. **Select a station / stop context** — user picks the metro station they are surveying.
+3. **Start trip** — GPS samples are recorded on an interval (lat/lon/timestamp).
+4. **Add stop** — user enters stop metadata; coordinates are captured automatically.
+5. **End and sync** — trip payload is written to **Firebase Realtime Database**.
+
+### Sample uploaded payload shape
+
+```json
+{
+  "stopName": "Govind Puri",
+  "route": "Sangam Vihar",
+  "transportMode": "e-Rickshaw",
   "locations": [
     {
-      "fare": "0",
+      "name": "AutoLocation",
       "latitude": 18.618486738672583,
       "longitude": 73.81032317876816,
-      "name": "AutoLocation",
-      "timestamp": 1737796119779
+      "timestamp": 1737796119779,
+      "fare": "0"
     }
   ],
-  "perRideCapacity": "5",
-  "remark": "In early morning and late night avg 2-3 e-rickshaw available",
-  "route": "Sangam Vihar",
-  "sharedOptionAvailable": "Only Sharing",
-  "stopName": "Govind Puri",
   "stopsLocation": [
     {
-      "fare": "10",
-      "latitude": 18.618486738672583,
-      "longitude": 73.81032317876816,
       "name": "Govind puri",
-      "timestamp": 1737794919034
-    },
-    {
-      "fare": "20",
       "latitude": 18.618486738672583,
       "longitude": 73.81032317876816,
-      "name": "Tara Apartment",
-      "timestamp": 1737794970617
+      "timestamp": 1737794919034,
+      "fare": "10"
     }
-  ],
-  "summerEndWeekdays": "00:00",
-  "summerEndWeekends": "00:00",
-  "summerStartWeekdays": "06:00",
-  "summerStartWeekends": "06:00",
-  "transportMode": "e-Rickshaw",
-  "winterEndWeekdays": "00:00",
-  "winterEndWeekends": "00:00",
-  "winterStartWeekdays": "06:00",
-  "winterStartWeekends": "06:00"
+  ]
 }
+```
+
+(Additional fields such as frequencies, gate counts, and seasonal hours are collected in the UI when relevant.)
+
+## Project layout
+
+```text
+app/src/main/java/in/chartr/datacollector/
+  MainActivity.java          # UI entry
+  models/                    # LocationData, StopRecord, MetroStation, …
+  networking/                # ApiClient, MetroAPI, MetroRepository
+  viewmodels/                # MetroViewModel
+app/src/main/res/            # layouts, values
+app/google-services.json     # local Firebase config (not for production secrets)
+```
+
+## License
+
+See [LICENSE](LICENSE).
+
+## Contributing
+
+Issues and pull requests are welcome. Prefer small, focused changes and describe how you built/tested (`./gradlew assembleDebug`).
